@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Controle de Empréstimos</title>
+    <!-- Tailwind CSS via CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: #f8fafc;
+            color: #0f172a;
+            -webkit-tap-highlight-color: transparent;
+        }
+        input, select, button {
+            font-family: inherit;
+        }
+        .fade-in {
+            animation: fadeIn 0.2s ease-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        /* Ajuste para inputs de data no iOS Safari */
+        input[type="date"] {
+            -webkit-appearance: none;
+            appearance: none;
+            min-height: 44px;
+            background-color: #f1f5f9;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Cabeçalho Principal -->
+    <header class="bg-slate-900 text-white shadow-md sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="bg-emerald-500 p-2.5 rounded-xl shadow-lg shadow-emerald-500/20 flex items-center justify-center shrink-0">
+                    <!-- Ícone SVG Carteira -->
+                    <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 12V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2h14a2 2 0 002-2v-5zm0 0h-5a2 2 0 100 4h5"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-bold tracking-tight leading-tight">Controle de Empréstimos</h1>
+                    <p class="text-xs text-slate-400">Calculadora de juros & planilha de acompanhamento</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap">
+                <button type="button" id="btnExportCSV" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 transition cursor-pointer">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"/>
+                    </svg>
+                    Exportar CSV
+                </button>
+                <button type="button" id="btnClearPaid" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 transition cursor-pointer">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+                    </svg>
+                    Limpar Pagos
+                </button>
+                <button type="button" id="btnResetAll" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium bg-red-950/70 hover:bg-red-900/80 text-red-300 border border-red-800/50 transition cursor-pointer">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6M9 7V4a1 1 0 011-1h4a1 1 0 011 1v3m-7 0h10"/>
+                    </svg>
+                    Resetar
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Conteúdo Principal -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 space-y-6">
+
+        <!-- 1. Painel de Resumo (4 Indicadores) -->
+        <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 flex flex-col justify-between">
+                <span class="text-xs font-medium text-slate-500">Total Emprestado (Aberto)</span>
+                <p id="cardTotalEmprestado" class="text-lg sm:text-2xl font-bold text-slate-900 mt-2">R$ 0,00</p>
+                <p id="cardCountEmAberto" class="text-[11px] sm:text-xs text-slate-400 mt-1">0 ativo(s)</p>
+            </div>
+
+            <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 flex flex-col justify-between">
+                <span class="text-xs font-medium text-slate-500">Juros a Receber</span>
+                <p id="cardTotalJuros" class="text-lg sm:text-2xl font-bold text-amber-600 mt-2">R$ 0,00</p>
+                <p class="text-[11px] sm:text-xs text-slate-400 mt-1">Lucro estimado</p>
+            </div>
+
+            <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 flex flex-col justify-between">
+                <span class="text-xs font-medium text-slate-500">Total a Voltar</span>
+                <p id="cardTotalReceber" class="text-lg sm:text-2xl font-bold text-indigo-700 mt-2">R$ 0,00</p>
+                <p id="cardCountAtrasados" class="text-[11px] sm:text-xs text-slate-400 mt-1">0 em atraso</p>
+            </div>
+
+            <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 flex flex-col justify-between">
+                <span class="text-xs font-medium text-slate-500">Total Já Recebido</span>
+                <p id="cardTotalRecebido" class="text-lg sm:text-2xl font-bold text-emerald-600 mt-2">R$ 0,00</p>
+                <p id="cardCountPagos" class="text-[11px] sm:text-xs text-slate-400 mt-1">0 quitado(s)</p>
+            </div>
+        </section>
+
+        <!-- 2. Formulário / Calculadora Bidirecional -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="px-5 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
+                <h2 id="formTitle" class="text-sm sm:text-base font-semibold text-slate-900">Novo Empréstimo / Calculadora</h2>
+                <button type="button" id="btnCancelEdit" class="hidden text-xs font-semibold text-slate-600 hover:text-slate-900 px-3 py-1.5 rounded-lg bg-slate-200 transition cursor-pointer">
+                    Cancelar Edição
+                </button>
+            </div>
+
+            <form id="loanForm" novalidate class="p-4 sm:p-6 space-y-4">
+                <input type="hidden" id="editLoanId" value="">
+
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <!-- Nome -->
+                    <div>
+                        <label for="inputNome" class="block text-xs font-semibold text-slate-700 mb-1.5">Nome do Cliente / Devedor *</label>
+                        <input type="text" id="inputNome" placeholder="Ex: João Silva" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition">
+                    </div>
+
+                    <!-- Valor Emprestado -->
+                    <div>
+                        <label for="inputValor" class="block text-xs font-semibold text-slate-700 mb-1.5">Valor Emprestado (R$) *</label>
+                        <input type="text" inputmode="decimal" id="inputValor" placeholder="Ex: 1000,00" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition">
+                    </div>
+
+                    <!-- Percentual de Juros -->
+                    <div>
+                        <label for="inputJuros" class="flex items-center justify-between text-xs font-semibold text-slate-700 mb-1.5">
+                            <span>Percentual de Juros (%)</span>
+                            <span id="badgeModoJuros" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">Referência</span>
+                        </label>
+                        <input type="text" inputmode="decimal" id="inputJuros" value="10" placeholder="Ex: 10" class="w-full px-3.5 py-2.5 rounded-xl border-2 border-emerald-400 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 transition">
+                    </div>
+
+                    <!-- Valor Final a Receber -->
+                    <div>
+                        <label for="inputValorFinal" class="flex items-center justify-between text-xs font-semibold text-slate-700 mb-1.5">
+                            <span>Valor Final a Receber (R$)</span>
+                            <span id="badgeModoFinal" class="hidden text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">Referência</span>
+                        </label>
+                        <input type="text" inputmode="decimal" id="inputValorFinal" placeholder="Ex: 1100,00" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 transition">
+                    </div>
+
+                    <!-- Data do Empréstimo -->
+                    <div>
+                        <label for="inputDataEmprestimo" class="block text-xs font-semibold text-slate-700 mb-1.5">Data do Empréstimo *</label>
+                        <input type="date" id="inputDataEmprestimo" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 transition">
+                    </div>
+
+                    <!-- Data de Vencimento -->
+                    <div>
+                        <label for="inputDataVencimento" class="block text-xs font-semibold text-slate-700 mb-1.5">Data de Vencimento / Retorno *</label>
+                        <input type="date" id="inputDataVencimento" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 transition">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <!-- Tipo de Cálculo -->
+                    <div>
+                        <label for="inputTipoJuros" class="block text-xs font-semibold text-slate-700 mb-1.5">Tipo de Cálculo</label>
+                        <select id="inputTipoJuros" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 transition">
+                            <option value="simples">Juros Simples (fixo no período)</option>
+                            <option value="mensal">Juros Mensal (proporcional aos dias / 30)</option>
+                        </select>
+                    </div>
+
+                    <!-- Observações -->
+                    <div>
+                        <label for="inputObs" class="block text-xs font-semibold text-slate-700 mb-1.5">Observações (opcional)</label>
+                        <input type="text" id="inputObs" placeholder="Ex: Chave Pix, telefone, combinação..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 transition">
+                    </div>
+                </div>
+
+                <!-- Card de Resultado em Tempo Real + Botão Registrar -->
+                <div class="pt-4 border-t border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-emerald-50/80 border border-emerald-200 rounded-xl p-4 flex-1">
+                        <div>
+                            <span class="block text-[10px] uppercase tracking-wider font-semibold text-emerald-700">Juros Calculados</span>
+                            <span id="previewJuros" class="text-base sm:text-lg font-bold text-emerald-700">R$ 0,00</span>
+                        </div>
+                        <div>
+                            <span class="block text-[10px] uppercase tracking-wider font-semibold text-slate-600">Total a Voltar</span>
+                            <span id="previewTotal" class="text-base sm:text-lg font-extrabold text-slate-900">R$ 0,00</span>
+                        </div>
+                        <div>
+                            <span class="block text-[10px] uppercase tracking-wider font-semibold text-slate-500">% Total | % a.m.</span>
+                            <span id="previewTaxas" class="text-xs sm:text-sm font-bold text-slate-800">0,00% | 0,00% a.m.</span>
+                        </div>
+                        <div>
+                            <span class="block text-[10px] uppercase tracking-wider font-semibold text-slate-500">Prazo</span>
+                            <span id="previewDias" class="text-xs sm:text-sm font-bold text-slate-800">0 dias</span>
+                        </div>
+                    </div>
+
+                    <button type="submit" id="btnSubmit" class="w-full lg:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white shadow-sm transition cursor-pointer whitespace-nowrap">
+                        <span id="btnSubmitText">Registrar Empréstimo</span>
+                    </button>
+                </div>
+            </form>
+        </section>
+
+        <!-- 3. Lista / Planilha de Acompanhamento -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="p-4 border-b border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div class="flex items-center gap-1.5 flex-wrap" id="filterButtons">
+                    <button type="button" data-filter="todos" class="filter-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer bg-slate-900 text-white">Todos</button>
+                    <button type="button" data-filter="aberto" class="filter-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer bg-slate-100 text-slate-600 hover:bg-slate-200">Em aberto</button>
+                    <button type="button" data-filter="atrasados" class="filter-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer bg-slate-100 text-slate-600 hover:bg-slate-200">Atrasados</button>
+                    <button type="button" data-filter="pagos" class="filter-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer bg-slate-100 text-slate-600 hover:bg-slate-200">Pagos</button>
+                </div>
+
+                <div class="w-full md:w-72">
+                    <input type="text" id="searchInput" placeholder="Buscar por nome ou observação..." class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 transition">
+                </div>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-slate-50 border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-500 font-semibold">
+                            <th class="px-4 py-3">Devedor / Obs</th>
+                            <th class="px-4 py-3">Emprestado</th>
+                            <th class="px-4 py-3">Vencimento</th>
+                            <th class="px-4 py-3 text-right">Valor</th>
+                            <th class="px-4 py-3 text-center">Juros</th>
+                            <th class="px-4 py-3 text-right">A Voltar</th>
+                            <th class="px-4 py-3 text-center">Status</th>
+                            <th class="px-4 py-3 text-right">Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody id="loansTableBody" class="divide-y divide-slate-100 text-sm"></tbody>
+                </table>
+            </div>
+
+            <div id="emptyState" class="hidden py-12 px-4 text-center">
+                <p class="text-sm font-semibold text-slate-700">Nenhum empréstimo encontrado</p>
+                <p class="text-xs text-slate-400 mt-1">Registre um novo empréstimo acima ou ajuste os filtros.</p>
+            </div>
+        </section>
+    </main>
+
+    <footer class="py-6 text-center text-xs text-slate-400 px-4">
+        Controle de Empréstimos • Salvamento automático no navegador (com fallback seguro em memória).
+    </footer>
+
+    <!-- Modal de Confirmação Próprio -->
+    <div id="confirmModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
+        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-sm w-full p-6 fade-in">
+            <h3 id="modalTitle" class="text-base font-bold text-slate-900">Confirmar ação</h3>
+            <p id="modalMessage" class="text-sm text-slate-600 mt-2">Tem certeza que deseja continuar?</p>
+            <div class="mt-6 flex items-center justify-end gap-2">
+                <button type="button" id="modalCancelBtn" class="px-4 py-2 rounded-xl text-sm font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">Cancelar</button>
+                <button type="button" id="modalConfirmBtn" class="px-4 py-2 rounded-xl text-sm font-semibold bg-red-600 hover:bg-red-700 text-white cursor-pointer">Confirmar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast de Notificação -->
+    <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 sm:left-auto sm:translate-x-0 sm:right-5 z-50 hidden bg-slate-900 text-white px-4 py-3 rounded-xl shadow-lg text-sm font-medium max-w-[90vw] fade-in">
+        <span id="toastMessage">Pronto!</span>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            'use strict';
+
+            // ==========================================
+            // Estado e Armazenamento Seguro
+            // ==========================================
+            const STORAGE_KEY = 'controle_emprestimos_v2';
+            let loans = [];
+            let memoryFallback = false;
+            let currentFilter = 'todos';
+            let calcMode = 'juros'; // 'juros' | 'final'
+            let modalAction = null;
+            let toastTimer = null;
+
+            // Referências DOM
+            const el = {
+                form: document.getElementById('loanForm'),
+                formTitle: document.getElementById('formTitle'),
+                btnCancelEdit: document.getElementById('btnCancelEdit'),
+                btnSubmitText: document.getElementById('btnSubmitText'),
+                editLoanId: document.getElementById('editLoanId'),
+                inputNome: document.getElementById('inputNome'),
+                inputValor: document.getElementById('inputValor'),
+                inputJuros: document.getElementById('inputJuros'),
+                inputValorFinal: document.getElementById('inputValorFinal'),
+                inputDataEmprestimo: document.getElementById('inputDataEmprestimo'),
+                inputDataVencimento: document.getElementById('inputDataVencimento'),
+                inputTipoJuros: document.getElementById('inputTipoJuros'),
+                inputObs: document.getElementById('inputObs'),
+                badgeModoJuros: document.getElementById('badgeModoJuros'),
+                badgeModoFinal: document.getElementById('badgeModoFinal'),
+                previewJuros: document.getElementById('previewJuros'),
+                previewTotal: document.getElementById('previewTotal'),
+                previewTaxas: document.getElementById('previewTaxas'),
+                previewDias: document.getElementById('previewDias'),
+                cardTotalEmprestado: document.getElementById('cardTotalEmprestado'),
+                cardCountEmAberto: document.getElementById('cardCountEmAberto'),
+                cardTotalJuros: document.getElementById('cardTotalJuros'),
+                cardTotalReceber: document.getElementById('cardTotalReceber'),
+                cardCountAtrasados: document.getElementById('cardCountAtrasados'),
+                cardTotalRecebido: document.getElementById('cardTotalRecebido'),
+                cardCountPagos: document.getElementById('cardCountPagos'),
+                loansTableBody: document.getElementById('loansTableBody'),
+                emptyState: document.getElementById('emptyState'),
+                searchInput: document.getElementById('searchInput'),
+                btnExportCSV: document.getElementById('btnExportCSV'),
+                btnClearPaid: document.getElementById('btnClearPaid'),
+                btnResetAll: document.getElementById('btnResetAll'),
+                confirmModal: document.getElementById('confirmModal'),
+                modalTitle: document.getElementById('modalTitle'),
+                modalMessage: document.getElementById('modalMessage'),
+                modalCancelBtn: document.getElementById('modalCancelBtn'),
+                modalConfirmBtn: document.getElementById('modalConfirmBtn'),
+                toast: document.getElementById('toast'),
+                toastMessage: document.getElementById('toastMessage')
+            };
+
+            // ==========================================
+            // Funções Utilitárias
+            // ==========================================
+            function parseNumberBR(val) {
+                if (typeof val === 'number') return isFinite(val) ? val : NaN;
+                if (!val) return NaN;
+                let str = String(val).trim().replace(/\s/g, '');
+                if (!str) return NaN;
+                // Se tiver vírgula e ponto, assume ponto como milhar e vírgula como decimal
+                if (str.includes(',') && str.includes('.')) {
+                    str = str.replace(/\./g, '').replace(',', '.');
+                } else {
+                    str = str.replace(',', '.');
+                }
+                const num = parseFloat(str);
+                return isFinite(num) ? num : NaN;
+            }
+
+            function formatCurrency(value) {
+                const n = Number(value) || 0;
+                return n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+            }
+
+            function formatPercent(value) {
+                const n = Number(value) || 0;
+                return n.toFixed(2).replace('.', ',') + '%';
+            }
+
+            function toInputDate(date) {
+                const y = date.getFullYear();
+                const m = String(date.getMonth() + 1).padStart(2, '0');
+                const d = String(date.getDate()).padStart(2, '0');
+                return `${y}-${m}-${d}`;
+            }
+
+            function formatDateBR(dateStr) {
+                if (!dateStr || !dateStr.includes('-')) return '--/--/----';
+                const parts = dateStr.split('-');
+                return `${parts[2]}/${parts[1]}/${parts[0]}`;
+            }
+
+            // Diferença exata em dias usando UTC para evitar bug de fuso horário
+            function diffDaysUTC(startStr, endStr) {
+                if (!startStr || !endStr) return 0;
+                const s = startStr.split('-').map(Number);
+                const e = endStr.split('-').map(Number);
+                if (s.length !== 3 || e.length !== 3) return 0;
+                const utcStart = Date.UTC(s[0], s[1] - 1, s[2]);
+                const utcEnd = Date.UTC(e[0], e[1] - 1, e[2]);
+                return Math.round((utcEnd - utcStart) / 86400000);
+            }
+
+            function setDefaultDates() {
+                const today = new Date();
+                const due = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 30);
+                el.inputDataEmprestimo.value = toInputDate(today);
+                el.inputDataVencimento.value = toInputDate(due);
+            }
+
+            function escapeHtml(text) {
+                const div = document.createElement('div');
+                div.textContent = text || '';
+                return div.innerHTML;
+            }
+
+            function showToast(msg) {
+                el.toastMessage.textContent = msg;
+                el.toast.classList.remove('hidden');
+                if (toastTimer) clearTimeout(toastTimer);
+                toastTimer = setTimeout(() => {
+                    el.toast.classList.add('hidden');
+                }, 3200);
+            }
+
+            function openModal(title, message, onConfirm) {
+                el.modalTitle.textContent = title;
+                el.modalMessage.textContent = message;
+                modalAction = onConfirm;
+                el.confirmModal.classList.remove('hidden');
+            }
+
+            function closeModal() {
+                el.confirmModal.classList.add('hidden');
+                modalAction = null;
+            }
+
+            // ==========================================
+            // Persistência Segura (localStorage + fallback)
+            // ==========================================
+            function loadLoans() {
+                try {
+                    const raw = window.localStorage.getItem(STORAGE_KEY);
+                    if (raw) {
+                        const parsed = JSON.parse(raw);
+                        loans = Array.isArray(parsed) ? parsed : [];
+                    } else {
+                        loans = [];
+                    }
+                } catch (e) {
+                    memoryFallback = true;
+                    loans = [];
+                }
+            }
+
+            function saveLoans() {
+                if (memoryFallback) return;
+                try {
+                    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(loans));
+                } catch (e) {
+                    memoryFallback = true;
+                }
+            }
+
+            // ==========================================
+            // Cálculo Bidirecional em Tempo Real
+            // ==========================================
+            function setCalcMode(mode) {
+                calcMode = mode;
+                if (mode === 'juros') {
+                    el.badgeModoJuros.classList.remove('hidden');
+                    el.badgeModoFinal.classList.add('hidden');
+                    el.inputJuros.classList.add('border-2', 'border-emerald-400');
+                    el.inputJuros.classList.remove('border', 'border-slate-300');
+                    el.inputValorFinal.classList.remove('border-2', 'border-emerald-400');
+                    el.inputValorFinal.classList.add('border', 'border-slate-300');
+                } else {
+                    el.badgeModoFinal.classList.remove('hidden');
+                    el.badgeModoJuros.classList.add('hidden');
+                    el.inputValorFinal.classList.add('border-2', 'border-emerald-400');
+                    el.inputValorFinal.classList.remove('border', 'border-slate-300');
+                    el.inputJuros.classList.remove('border-2', 'border-emerald-400');
+                    el.inputJuros.classList.add('border', 'border-slate-300');
+                }
+            }
+
+            function updatePreview() {
+                const valor = parseNumberBR(el.inputValor.value);
+                const dataEmp = el.inputDataEmprestimo.value;
+                const dataVenc = el.inputDataVencimento.value;
+                const tipo = el.inputTipoJuros.value;
+
+                const dias = (dataEmp && dataVenc) ? diffDaysUTC(dataEmp, dataVenc) : 0;
+                const diasValidos = Math.max(0, dias);
+
+                let juros = 0;
+                let total = 0;
+                let pctTotal = 0;
+                let pctMensal = 0;
+
+                if (!isNaN(valor) && valor > 0) {
+                    if (calcMode === 'juros') {
+                        const pctInput = parseNumberBR(el.inputJuros.value);
+                        const p = isNaN(pctInput) ? 0 : pctInput;
+                        if (tipo === 'mensal') {
+                            juros = valor * (p / 100) * (diasValidos / 30);
+                        } else {
+                            juros = valor * (p / 100);
+                        }
+                        total = valor + juros;
+                        el.inputValorFinal.value = total.toFixed(2).replace('.', ',');
+                    } else {
+                        const finalInput = parseNumberBR(el.inputValorFinal.value);
+                        if (!isNaN(finalInput)) {
+                            total = finalInput;
+                            juros = total - valor;
+                            const pctPeriodo = (juros / valor) * 100;
+                            if (tipo === 'mensal' && diasValidos > 0) {
+                                const pctMes = pctPeriodo / (diasValidos / 30);
+                                el.inputJuros.value = pctMes.toFixed(2).replace('.', ',');
+                            } else {
+                                el.inputJuros.value = pctPeriodo.toFixed(2).replace('.', ',');
+                            }
+                        } else {
+                            juros = 0;
+                            total = valor;
+                            el.inputJuros.value = '';
+                        }
+                    }
+
+                    pctTotal = (juros / valor) * 100;
+                    pctMensal = diasValidos > 0 ? (pctTotal / (diasValidos / 30)) : 0;
+                } else {
+                    if (calcMode === 'juros') {
+                        el.inputValorFinal.value = '';
+                    }
+                }
+
+                el.previewJuros.textContent = formatCurrency(juros);
+                el.previewTotal.textContent = formatCurrency(total);
+                el.previewTaxas.textContent = `${formatPercent(pctTotal)} | ${formatPercent(pctMensal)} a.m.`;
+                el.previewDias.textContent = dias >= 0 ? `${dias} dia(s)` : 'Data inválida';
+            }
+
+            // ==========================================
+            // Status Automático
+            // ==========================================
+            function getLoanStatus(loan) {
+                if (loan.pago) {
+                    return { key: 'pago', label: 'Pago', classes: 'bg-emerald-100 text-emerald-800 border-emerald-200' };
+                }
+                const todayStr = toInputDate(new Date());
+                const diff = diffDaysUTC(loan.dataVencimento, todayStr);
+                if (diff > 0) {
+                    return { key: 'atrasado', label: `Atrasado (${diff}d)`, classes: 'bg-red-100 text-red-700 border-red-200' };
+                } else if (diff === 0) {
+                    return { key: 'hoje', label: 'Vence hoje', classes: 'bg-amber-100 text-amber-800 border-amber-200' };
+                }
+                return { key: 'aberto', label: 'Em aberto', classes: 'bg-blue-50 text-blue-700 border-blue-200' };
+            }
+
+            // ==========================================
+            // Renderização
+            // ==========================================
+            function renderSummary() {
+                let empAberto = 0;
+                let jurosAberto = 0;
+                let receberAberto = 0;
+                let recebidoTotal = 0;
+                let countAberto = 0;
+                let countAtrasados = 0;
+                let countPagos = 0;
+
+                loans.forEach(loan => {
+                    if (loan.pago) {
+                        recebidoTotal += loan.valorTotal;
+                        countPagos++;
+                    } else {
+                        empAberto += loan.valor;
+                        jurosAberto += loan.valorJuros;
+                        receberAberto += loan.valorTotal;
+                        countAberto++;
+                        if (getLoanStatus(loan).key === 'atrasado') countAtrasados++;
+                    }
+                });
+
+                el.cardTotalEmprestado.textContent = formatCurrency(empAberto);
+                el.cardCountEmAberto.textContent = `${countAberto} ativo(s)`;
+                el.cardTotalJuros.textContent = formatCurrency(jurosAberto);
+                el.cardTotalReceber.textContent = formatCurrency(receberAberto);
+                el.cardCountAtrasados.textContent = `${countAtrasados} em atraso`;
+                el.cardCountAtrasados.className = countAtrasados > 0
+                    ? 'text-[11px] sm:text-xs font-semibold text-red-600 mt-1'
+                    : 'text-[11px] sm:text-xs text-slate-400 mt-1';
+                el.cardTotalRecebido.textContent = formatCurrency(recebidoTotal);
+                el.cardCountPagos.textContent = `${countPagos} quitado(s)`;
+            }
+
+            function renderLoans() {
+                const term = (el.searchInput.value || '').trim().toLowerCase();
+                const filtered = loans.filter(loan => {
+                    const status = getLoanStatus(loan);
+                    const matches = loan.nome.toLowerCase().includes(term) ||
+                        (loan.obs && loan.obs.toLowerCase().includes(term));
+                    if (!matches) return false;
+                    if (currentFilter === 'aberto') return !loan.pago;
+                    if (currentFilter === 'atrasados') return status.key === 'atrasado';
+                    if (currentFilter === 'pagos') return loan.pago;
+                    return true;
+                });
+
+                if (filtered.length === 0) {
+                    el.loansTableBody.innerHTML = '';
+                    el.emptyState.classList.remove('hidden');
+                    return;
+                }
+
+                el.emptyState.classList.add('hidden');
+                el.loansTableBody.innerHTML = filtered.map(loan => {
+                    const status = getLoanStatus(loan);
+                    const tipoLabel = loan.tipoJuros === 'mensal' ? 'a.m.' : 'fixo';
+                    return `
+                        <tr class="hover:bg-slate-50 transition">
+                            <td class="px-4 py-3.5">
+                                <div class="font-semibold text-slate-900">${escapeHtml(loan.nome)}</div>
+                                ${loan.obs ? `<div class="text-xs text-slate-500 mt-0.5 max-w-[180px] truncate">${escapeHtml(loan.obs)}</div>` : ''}
+                            </td>
+                            <td class="px-4 py-3.5 text-slate-600 whitespace-nowrap">${formatDateBR(loan.dataEmprestimo)}</td>
+                            <td class="px-4 py-3.5 font-medium text-slate-800 whitespace-nowrap">${formatDateBR(loan.dataVencimento)}</td>
+                            <td class="px-4 py-3.5 text-right font-medium text-slate-700 whitespace-nowrap">${formatCurrency(loan.valor)}</td>
+                            <td class="px-4 py-3.5 text-center whitespace-nowrap">
+                                <span class="text-xs font-semibold text-slate-700">${formatPercent(loan.jurosPct)}</span>
+                                <span class="block text-[10px] text-slate-400">${tipoLabel} (+${formatCurrency(loan.valorJuros)})</span>
+                            </td>
+                            <td class="px-4 py-3.5 text-right font-bold text-slate-900 whitespace-nowrap">${formatCurrency(loan.valorTotal)}</td>
+                            <td class="px-4 py-3.5 text-center whitespace-nowrap">
+                                <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold border ${status.classes}">${status.label}</span>
+                            </td>
+                            <td class="px-4 py-3.5 text-right whitespace-nowrap">
+                                <div class="inline-flex items-center gap-1">
+                                    <button type="button" data-action="toggle" data-id="${loan.id}" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${loan.pago ? 'bg-slate-100 text-slate-700 hover:bg-slate-200' : 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200'}">
+                                        ${loan.pago ? 'Reabrir' : 'Pago'}
+                                    </button>
+                                    <button type="button" data-action="copy" data-id="${loan.id}" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-sky-100 text-sky-700 hover:bg-sky-200 cursor-pointer">
+                                        Copiar
+                                    </button>
+                                    <button type="button" data-action="edit" data-id="${loan.id}" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-100 text-amber-700 hover:bg-amber-200 cursor-pointer">
+                                        Editar
+                                    </button>
+                                    <button type="button" data-action="delete" data-id="${loan.id}" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-red-100 text-red-700 hover:bg-red-200 cursor-pointer">
+                                        Excluir
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+            }
+
+            function renderAll() {
+                renderSummary();
+                renderLoans();
+            }
+
+            // ==========================================
+            // Ações de Formulário e Itens
+            // ==========================================
+            function resetForm() {
+                el.editLoanId.value = '';
+                el.inputNome.value = '';
+                el.inputValor.value = '';
+                el.inputJuros.value = '10';
+                el.inputValorFinal.value = '';
+                el.inputObs.value = '';
+                el.inputTipoJuros.value = 'simples';
+                setDefaultDates();
+                setCalcMode('juros');
+                el.formTitle.textContent = 'Novo Empréstimo / Calculadora';
+                el.btnSubmitText.textContent = 'Registrar Empréstimo';
+                el.btnCancelEdit.classList.add('hidden');
+                updatePreview();
+            }
+
+            function copyChargeMessage(loan) {
+                const status = getLoanStatus(loan);
+                let textoStatus = `vence em ${formatDateBR(loan.dataVencimento)}`;
+                if (status.key === 'hoje') textoStatus = `vence hoje (${formatDateBR(loan.dataVencimento)})`;
+                if (status.key === 'atrasado') textoStatus = `venceu em ${formatDateBR(loan.dataVencimento)} (${status.label})`;
+                const msg = `Olá, ${loan.nome}! Passando para lembrar do empréstimo no valor total de ${formatCurrency(loan.valorTotal)}, que ${textoStatus}. Qualquer dúvida me avisa!`;
+
+                const ta = document.createElement('textarea');
+                ta.value = msg;
+                ta.setAttribute('readonly', '');
+                ta.style.position = 'fixed';
+                ta.style.left = '-9999px';
+                document.body.appendChild(ta);
+                ta.select();
+                ta.setSelectionRange(0, 99999);
+                try {
+                    document.execCommand('copy');
+                    showToast('Mensagem de cobrança copiada!');
+                } catch (e) {
+                    showToast('Não foi possível copiar automaticamente.');
+                }
+                document.body.removeChild(ta);
+            }
+
+            // ==========================================
+            // Event Listeners
+            // ==========================================
+            el.inputJuros.addEventListener('input', () => {
+                setCalcMode('juros');
+                updatePreview();
+            });
+
+            el.inputValorFinal.addEventListener('input', () => {
+                setCalcMode('final');
+                updatePreview();
+            });
+
+            el.inputValor.addEventListener('input', updatePreview);
+            el.inputDataEmprestimo.addEventListener('change', updatePreview);
+            el.inputDataVencimento.addEventListener('change', updatePreview);
+            el.inputTipoJuros.addEventListener('change', updatePreview);
+            el.searchInput.addEventListener('input', renderLoans);
+            el.btnCancelEdit.addEventListener('click', resetForm);
+
+            el.form.addEventListener('submit', function (event) {
+                event.preventDefault();
+                const nome = el.inputNome.value.trim();
+                const valor = parseNumberBR(el.inputValor.value);
+                const dataEmprestimo = el.inputDataEmprestimo.value;
+                const dataVencimento = el.inputDataVencimento.value;
+                const tipoJuros = el.inputTipoJuros.value;
+                const obs = el.inputObs.value.trim();
+
+                if (!nome) {
+                    showToast('Informe o nome do cliente / devedor.');
+                    el.inputNome.focus();
+                    return;
+                }
+                if (isNaN(valor) || valor <= 0) {
+                    showToast('Informe um valor emprestado válido maior que zero.');
+                    el.inputValor.focus();
+                    return;
+                }
+                if (!dataEmprestimo || !dataVencimento) {
+                    showToast('Preencha as datas do empréstimo e vencimento.');
+                    return;
+                }
+                const dias = diffDaysUTC(dataEmprestimo, dataVencimento);
+                if (dias < 0) {
+                    showToast('A data de vencimento não pode ser anterior ao empréstimo.');
+                    return;
+                }
+
+                // Garante valores sincronizados
+                updatePreview();
+                const jurosPct = parseNumberBR(el.inputJuros.value) || 0;
+                const valorTotal = parseNumberBR(el.inputValorFinal.value) || valor;
+                const valorJuros = valorTotal - valor;
+                const editId = el.editLoanId.value;
+
+                if (editId) {
+                    const idx = loans.findIndex(l => l.id === editId);
+                    if (idx !== -1) {
+                        loans[idx] = {
+                            ...loans[idx],
+                            nome,
+                            valor,
+                            jurosPct,
+                            dataEmprestimo,
+                            dataVencimento,
+                            tipoJuros,
+                            obs,
+                            valorJuros,
+                            valorTotal
+                        };
+                        showToast('Empréstimo atualizado com sucesso!');
+                    }
+                } else {
+                    loans.unshift({
+                        id: String(Date.now()),
+                        nome,
+                        valor,
+                        jurosPct,
+                        dataEmprestimo,
+                        dataVencimento,
+                        tipoJuros,
+                        obs,
+                        valorJuros,
+                        valorTotal,
+                        pago: false
+                    });
+                    showToast('Empréstimo registrado com sucesso!');
+                }
+
+                saveLoans();
+                renderAll();
+                resetForm();
+            });
+
+            // Filtros
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    currentFilter = btn.dataset.filter;
+                    document.querySelectorAll('.filter-btn').forEach(b => {
+                        if (b.dataset.filter === currentFilter) {
+                            b.className = 'filter-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer bg-slate-900 text-white';
+                        } else {
+                            b.className = 'filter-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer bg-slate-100 text-slate-600 hover:bg-slate-200';
+                        }
+                    });
+                    renderLoans();
+                });
+            });
+
+            // Delegação de eventos na tabela
+            el.loansTableBody.addEventListener('click', (e) => {
+                const btn = e.target.closest('button[data-action]');
+                if (!btn) return;
+                const id = btn.dataset.id;
+                const action = btn.dataset.action;
+                const loan = loans.find(l => l.id === id);
+                if (!loan) return;
+
+                if (action === 'toggle') {
+                    loan.pago = !loan.pago;
+                    saveLoans();
+                    renderAll();
+                    showToast(loan.pago ? 'Marcado como Pago!' : 'Empréstimo reaberto.');
+                } else if (action === 'copy') {
+                    copyChargeMessage(loan);
+                } else if (action === 'edit') {
+                    el.editLoanId.value = loan.id;
+                    el.inputNome.value = loan.nome;
+                    el.inputValor.value = loan.valor.toFixed(2).replace('.', ',');
+                    el.inputJuros.value = loan.jurosPct.toFixed(2).replace('.', ',');
+                    el.inputValorFinal.value = loan.valorTotal.toFixed(2).replace('.', ',');
+                    el.inputDataEmprestimo.value = loan.dataEmprestimo;
+                    el.inputDataVencimento.value = loan.dataVencimento;
+                    el.inputTipoJuros.value = loan.tipoJuros;
+                    el.inputObs.value = loan.obs || '';
+                    setCalcMode('juros');
+                    el.formTitle.textContent = `Editando: ${loan.nome}`;
+                    el.btnSubmitText.textContent = 'Salvar Alterações';
+                    el.btnCancelEdit.classList.remove('hidden');
+                    updatePreview();
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                } else if (action === 'delete') {
+                    openModal('Excluir Empréstimo', `Deseja excluir o registro de "${loan.nome}" (${formatCurrency(loan.valorTotal)})?`, () => {
+                        loans = loans.filter(l => l.id !== id);
+                        saveLoans();
+                        renderAll();
+                        showToast('Empréstimo excluído.');
+                    });
+                }
+            });
+
+            // Botões do topo
+            el.btnExportCSV.addEventListener('click', () => {
+                if (loans.length === 0) {
+                    showToast('Não há empréstimos para exportar.');
+                    return;
+                }
+                const headers = ['Nome', 'Emprestado em', 'Vencimento', 'Valor', 'Juros (%)', 'Tipo', 'Valor Juros', 'Total a Voltar', 'Status', 'Observacoes'];
+                const rows = loans.map(l => [
+                    `"${(l.nome || '').replace(/"/g, '""')}"`,
+                    formatDateBR(l.dataEmprestimo),
+                    formatDateBR(l.dataVencimento),
+                    l.valor.toFixed(2).replace('.', ','),
+                    l.jurosPct.toFixed(2).replace('.', ','),
+                    l.tipoJuros,
+                    l.valorJuros.toFixed(2).replace('.', ','),
+                    l.valorTotal.toFixed(2).replace('.', ','),
+                    `"${getLoanStatus(l).label}"`,
+                    `"${(l.obs || '').replace(/"/g, '""')}"`
+                ].join(';'));
+                const csv = '\uFEFF' + [headers.join(';'), ...rows].join('\n');
+                const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `controle_emprestimos_${toInputDate(new Date())}.csv`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                showToast('CSV exportado!');
+            });
+
+            el.btnClearPaid.addEventListener('click', () => {
+                const count = loans.filter(l => l.pago).length;
+                if (count === 0) {
+                    showToast('Não há empréstimos pagos para limpar.');
+                    return;
+                }
+                openModal('Limpar Pagos', `Remover ${count} empréstimo(s) já quitado(s)?`, () => {
+                    loans = loans.filter(l => !l.pago);
+                    saveLoans();
+                    renderAll();
+                    showToast('Pagos removidos.');
+                });
+            });
+
+            el.btnResetAll.addEventListener('click', () => {
+                if (loans.length === 0) {
+                    showToast('A lista já está vazia.');
+                    return;
+                }
+                openModal('Resetar Tudo', 'Todos os registros serão apagados permanentemente.', () => {
+                    loans = [];
+                    saveLoans();
+                    renderAll();
+                    showToast('Todos os dados foram apagados.');
+                });
+            });
+
+            el.modalCancelBtn.addEventListener('click', closeModal);
+            el.modalConfirmBtn.addEventListener('click', () => {
+                if (modalAction) modalAction();
+                closeModal();
+            });
+
+            // ==========================================
+            // Inicialização
+            // ==========================================
+            loadLoans();
+            setDefaultDates();
+            setCalcMode('juros');
+            updatePreview();
+            renderAll();
+        });
+    </script>
+</body>
+</html>
